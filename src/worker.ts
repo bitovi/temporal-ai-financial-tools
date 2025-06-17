@@ -1,7 +1,7 @@
 import { NativeConnection, Worker } from '@temporalio/worker';
 import * as activities from './activities';
 import { getTemporalClientOptions } from './utils';
-  import dotenv from 'dotenv';
+import dotenv from 'dotenv';
 
 async function run() {
   dotenv.config();

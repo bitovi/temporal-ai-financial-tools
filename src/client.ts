@@ -68,9 +68,7 @@ async function main() {
 
     const result: Fetch10KOutput = await handle.result();
 
-    console.log(
-      `Response:\n${result.content}`
-    );
+    console.log(`Response:\n${JSON.stringify(result.results, null, 2)}`);
   } catch (error: any) {
     console.error('Error executing workflow:', error);
     process.exit(1);
