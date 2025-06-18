@@ -7,6 +7,7 @@
     "build": "tsc --build",
     "client": "ts-node src/client.ts",
     "format": "prettier --write \"src/**/*.ts\"",
+    "server": "ts-node src/server.ts",
     "worker": "ts-node src/worker.ts"
   },
   "keywords": [],
@@ -16,7 +17,9 @@
     "@temporalio/client": "^1.11.8",
     "@temporalio/worker": "^1.11.8",
     "@temporalio/workflow": "^1.11.8",
+    "@types/express": "^5.0.3",
     "dotenv": "^16.5.0",
+    "express": "^5.1.0",
     "uuid": "^11.1.0",
     "yargs": "^17.7.2"
   },

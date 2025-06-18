@@ -94,29 +94,32 @@ export async function get10KFilings(
     const data = await response.json();
     const filings: SECCompanyFilings = (data as SECSubmission).filings;
     const normalizedSECCompanyFilings: NormalizedSECCompanyFiling[] = [];
-		const recentFilings = filings.recent;
+    const recentFilings = filings.recent;
 
-		// filter recent filings for 10-K forms in the specified year
-		for (let i = 0; i < recentFilings.form.length; i++) {
-			if (recentFilings.form[i] === '10-K' && new Date(recentFilings.filingDate[i]).getFullYear() === year) {
-				normalizedSECCompanyFilings.push({
-					accessionNumber: recentFilings.accessionNumber[i],
-					filingDate: recentFilings.filingDate[i],
-					reportDate: recentFilings.reportDate[i],
-					acceptanceDateTime: recentFilings.acceptanceDateTime[i],
-					act: recentFilings.act[i],
-					form: recentFilings.form[i],
-					fileNumber: recentFilings.fileNumber[i],
-					filmNumber: recentFilings.filmNumber[i],
-					items: recentFilings.items[i],
-					size: recentFilings.size[i],
-					isXBRL: recentFilings.isXBRL[i],
-					isInlineXBRL: recentFilings.isInlineXBRL[i],
-					primaryDocument: recentFilings.primaryDocument[i],
-					primaryDocDescription: recentFilings.primaryDocDescription[i],
-				});
-			}
-		}
+    // filter recent filings for 10-K forms in the specified year
+    for (let i = 0; i < recentFilings.form.length; i++) {
+      if (
+        recentFilings.form[i] === '10-K' &&
+        new Date(recentFilings.filingDate[i]).getFullYear() === year
+      ) {
+        normalizedSECCompanyFilings.push({
+          accessionNumber: recentFilings.accessionNumber[i],
+          filingDate: recentFilings.filingDate[i],
+          reportDate: recentFilings.reportDate[i],
+          acceptanceDateTime: recentFilings.acceptanceDateTime[i],
+          act: recentFilings.act[i],
+          form: recentFilings.form[i],
+          fileNumber: recentFilings.fileNumber[i],
+          filmNumber: recentFilings.filmNumber[i],
+          items: recentFilings.items[i],
+          size: recentFilings.size[i],
+          isXBRL: recentFilings.isXBRL[i],
+          isInlineXBRL: recentFilings.isInlineXBRL[i],
+          primaryDocument: recentFilings.primaryDocument[i],
+          primaryDocDescription: recentFilings.primaryDocDescription[i],
+        });
+      }
+    }
 
     return normalizedSECCompanyFilings;
   } catch (error) {
