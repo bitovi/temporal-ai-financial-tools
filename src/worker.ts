@@ -1,11 +1,8 @@
 import { NativeConnection, Worker } from '@temporalio/worker';
 import * as activities from './activities';
 import { getTemporalClientOptions } from './utils';
-import dotenv from 'dotenv';
 
-async function run() {
-  dotenv.config();
-
+export async function createWorker() {
   const temporalClientOptions = getTemporalClientOptions();
   const connection = await NativeConnection.connect(temporalClientOptions);
 
@@ -17,10 +14,18 @@ async function run() {
     activities,
   });
 
-  await worker.run();
+  return worker;
 }
 
-run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+export async function startWorker() {
+  console.log('🔧 Initializing Temporal worker...');
+  
+  const worker = await createWorker();
+  
+  console.log('⚡ Temporal worker started successfully');
+  console.log(`📋 Task queue: ai-financial-tueues-queue`);
+  console.log(`🌐 Namespace: ${process.env.TEMPORAL_NAMESPACE || 'default'}`);
+  
+  // Start the worker (this will run indefinitely)
+  await worker.run();
+}

@@ -5,10 +5,9 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc --build",
+    "start": "ts-node src/app.ts",
     "client": "ts-node src/client.ts",
-    "format": "prettier --write \"src/**/*.ts\"",
-    "server": "ts-node src/server.ts",
-    "worker": "ts-node src/worker.ts"
+    "format": "prettier --write \"src/**/*.ts\""
   },
   "keywords": [],
   "author": "",
