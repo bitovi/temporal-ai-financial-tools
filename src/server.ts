@@ -1,4 +1,4 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import { Client } from '@temporalio/client';
 import { fetch10KWorkflow, Fetch10KInput, Fetch10KOutput } from './workflows';
 import { v4 as uuidv4 } from 'uuid';
@@ -8,6 +8,56 @@ export function createExpressApp(temporalClient: Client) {
 
   // Middleware
   app.use(express.json());
+
+	// Get valid token from environment variable
+	const validToken = process.env.API_TOKEN
+
+	if (!validToken) {
+		throw new Error('API_TOKEN environment variable is not set. Please set it to a valid Bearer token.');
+	}
+
+  // Bearer Token Auth middleware
+  const bearerAuth = (req: Request, res: Response, next: NextFunction) => {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      res.status(401).json({
+        error: 'Authentication required',
+        message: 'Please provide a valid Bearer token in the Authorization header',
+        example: 'Authorization: Bearer your-token-here'
+      });
+      return;
+    }
+
+    try {
+      // Extract the token from the header
+      const token = authHeader.split(' ')[1];
+
+      if (!token) {
+        res.status(401).json({
+          error: 'Invalid token format',
+          message: 'Bearer token is missing'
+        });
+        return;
+      }
+
+      if (token === validToken) {
+        next(); // Authentication successful
+      } else {
+        res.status(401).json({
+          error: 'Invalid token',
+          message: 'The provided Bearer token is invalid'
+        });
+        return;
+      }
+    } catch (error) {
+      res.status(401).json({
+        error: 'Invalid authorization header',
+        message: 'Authorization header format is invalid'
+      });
+      return;
+    }
+  };
 
   // Health check endpoint
   app.get('/health', (req, res) => {
@@ -19,7 +69,7 @@ export function createExpressApp(temporalClient: Client) {
   });
 
   // Fetch 10K workflow endpoint
-  app.get('/fetch-10ks', async (req, res) => {
+  app.get('/fetch-10ks', bearerAuth, async (req, res) => {
     try {
       const company = req.query.company as string;
       const yearsParam = req.query.years;
