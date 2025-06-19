@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "temporal-ai-financial-tools": {
+      "command": "node",
+      "args": ["--loader", "ts-node/esm", "./src/mcp.ts"],
+      "cwd": "/Users/kevin/dev/bitovi/temporal-ai-financial-tools",
+      "env": {
+        "NODE_ENV": "production"
+      }
+    }
+  }
+}

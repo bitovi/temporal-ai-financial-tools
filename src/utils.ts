@@ -33,11 +33,3 @@ export const getTemporalClientOptions = (): TemporalClientOptions => {
 
   return temporalClientOptions;
 };
-
-export function cleanRepository(repository: string): string {
-  return repository
-    .replace(/http:\/\//g, '')
-    .replace(/https:\/\//g, '')
-    .replace(/\//g, '-')
-    .replace(/\./g, '-');
-}
