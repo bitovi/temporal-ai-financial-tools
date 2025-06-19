@@ -7,7 +7,6 @@ A Model Context Protocol (MCP) server that provides AI agents with secure access
 - **fetch_10k_filings**: Fetch SEC 10-K filings for any public company
 - Built on Temporal for reliable, scalable workflow execution
 - Real-time access to SEC EDGAR database
-- Bearer token authentication for secure AI agent access
 - Model Context Protocol (MCP) integration for AI agents
 
 ## 📋 Prerequisites
@@ -30,17 +29,25 @@ A Model Context Protocol (MCP) server that provides AI agents with secure access
    TEMPORAL_HOST_PORT="your-temporal-host:7233"
    TEMPORAL_NAMESPACE="your-namespace"
    TEMPORAL_CERT="your-certificate-if-using-temporal-cloud"
-   API_TOKEN="your-bearer-token-for-authentication"
    ```
 
 3. **Start the application**:
+
+   **Option A: Local Development**
 
    ```bash
    # Start both MCP server and Temporal worker
    npm start
    ```
 
-   Or start components separately:
+   **Option B: Docker Deployment**
+
+   ```bash
+   # Start with Docker Compose
+   docker-compose up -d
+   ```
+
+   **Option C: Separate Components**
 
    ```bash
    # Start only the MCP server
@@ -57,16 +64,19 @@ A Model Context Protocol (MCP) server that provides AI agents with secure access
 MCP servers communicate via **stdio using JSON-RPC**, not HTTP/curl. Here's how to test the server directly:
 
 1. **Start the server**:
+
    ```bash
    npm run mcp
    ```
 
 2. **Test the list_tools method** (in another terminal):
+
    ```bash
    echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' | npm run mcp
    ```
 
-3. **Test the fetch_10k_filings tool** (replace YOUR_TOKEN with your actual API_TOKEN):
+3. **Test the fetch_10k_filings tool** :
+
    ```bash
    echo '{
      "jsonrpc": "2.0",
@@ -75,7 +85,6 @@ MCP servers communicate via **stdio using JSON-RPC**, not HTTP/curl. Here's how 
      "params": {
        "name": "fetch_10k_filings",
        "arguments": {
-         "token": "YOUR_TOKEN",
          "company": "Apple Inc",
          "years": [2023]
        }
@@ -84,6 +93,7 @@ MCP servers communicate via **stdio using JSON-RPC**, not HTTP/curl. Here's how 
    ```
 
 4. **Interactive testing with node**:
+
    ```bash
    # Start an interactive test session
    node -e "
@@ -97,7 +107,7 @@ MCP servers communicate via **stdio using JSON-RPC**, not HTTP/curl. Here's how 
      method: 'tools/list'
    }) + '\n');
 
-   // Test fetch tool (replace YOUR_TOKEN)
+   // Test fetch tool
    mcp.stdin.write(JSON.stringify({
      jsonrpc: '2.0',
      id: 2,
@@ -105,7 +115,6 @@ MCP servers communicate via **stdio using JSON-RPC**, not HTTP/curl. Here's how 
      params: {
        name: 'fetch_10k_filings',
        arguments: {
-         token: 'YOUR_TOKEN',
          company: 'Apple Inc',
          years: [2023]
        }
@@ -182,7 +191,6 @@ Fetch SEC 10-K filings for a company.
 
 **Parameters:**
 
-- `token` (string): Bearer token for authentication (same as API_TOKEN)
 - `company` (string): Company name (e.g., "Apple Inc", "Microsoft", "Tesla")
 - `years` (array): Years to fetch (e.g., [2023, 2022]) - must be between 1993 and current year
 
@@ -190,7 +198,6 @@ Fetch SEC 10-K filings for a company.
 
 ```json
 {
-  "token": "your-bearer-token-here",
   "company": "Apple Inc",
   "years": [2023, 2022]
 }
@@ -206,7 +213,50 @@ Once connected to an AI agent, you can ask:
 
 > "Analyze Microsoft's 10-K filing from 2023"
 
-## 🛠️ Development
+## � Docker Deployment
+
+For production deployments or isolated environments, use Docker Compose:
+
+### Quick Start
+
+```bash
+# Build and start services
+docker-compose up -d
+
+# View logs
+docker-compose logs -f
+
+# Stop services
+docker-compose down
+```
+
+### Services
+
+- **`mcp-server`**: Handles AI agent requests via MCP protocol
+- **`worker`**: Processes Temporal workflows for SEC data fetching
+
+### Docker Commands
+
+```bash
+# Development mode with live reloading
+docker-compose -f docker-compose.yml -f docker-compose.override.yml up -d
+
+# Production deployment
+docker-compose up -d
+
+# Scale worker instances
+docker-compose up -d --scale worker=3
+
+# View service status
+docker-compose ps
+
+# Execute shell in container
+docker-compose exec mcp-server sh
+```
+
+📋 **See [DOCKER.md](./DOCKER.md) for detailed Docker deployment guide.**
+
+## �🛠️ Development
 
 ### Project Structure
 
@@ -230,14 +280,11 @@ src/
 ## 🔧 Troubleshooting
 
 1. **Connection Issues**: Ensure Temporal server is running and accessible
-2. **Authentication**: Check your Temporal credentials and API_TOKEN in `.env`
-3. **Worker Not Running**: Make sure to start the worker before using MCP tools
-4. **SEC API Errors**: Check network connectivity and respect SEC API rate limits
+2. **Worker Not Running**: Make sure to start the worker before using MCP tools
+3. **SEC API Errors**: Check network connectivity and respect SEC API rate limits
 
 ## 🔒 Security
 
-- Bearer token authentication required for all tool calls
-- Token validation on every MCP tool invocation
 - Secure communication via Model Context Protocol
 - No HTTP endpoints exposed (MCP-only interface)
 

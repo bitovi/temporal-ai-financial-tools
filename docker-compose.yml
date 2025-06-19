@@ -1,0 +1,73 @@
+services:
+  mcp:
+    build:
+      context: .
+    container_name: mcp
+    ports:
+      - 3000:3000
+    command: ["npm", "run", "mcp"]
+    environment:
+      - NODE_ENV=production
+      - HTTP_PORT=3000
+      - SERVER_MODE=http
+    env_file:
+      - .env
+    restart: unless-stopped
+    volumes:
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health", "||", "exit", "1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      - worker
+    networks:
+      - docker-network
+
+  worker:
+    build:
+      context: .
+    container_name: worker
+    command: ["npm", "run", "worker"]
+    environment:
+      - NODE_ENV=production
+    env_file:
+      - .env
+    restart: unless-stopped
+    volumes:
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - docker-network
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    ports:
+      - 5678:5678
+    restart: unless-stopped
+    environment:
+      - N8N_LOG_LEVEL=debug
+      - N8N_METRICS=true
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - WEBHOOK_URL=http://localhost:5678
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - docker-network
+
+networks:
+  docker-network:
+    driver: bridge
+
+volumes:
+  logs:
+    driver: local
+  n8n_data:
+    driver: local

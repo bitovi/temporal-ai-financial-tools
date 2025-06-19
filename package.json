@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc --build",
     "start": "concurrently \"npm run mcp\" \"npm run worker\"",
+    "mcp-stdio": "ts-node src/combined-server.ts mcp",
     "mcp": "ts-node src/mcp.ts",
     "worker": "ts-node src/worker.ts",
     "format": "prettier --write \"src/**/*.ts\""
@@ -18,11 +19,16 @@
     "@temporalio/client": "^1.11.8",
     "@temporalio/worker": "^1.11.8",
     "@temporalio/workflow": "^1.11.8",
+    "cors": "^2.8.5",
     "dotenv": "^16.5.0",
-    "uuid": "^11.1.0"
+    "express": "^5.1.0",
+    "uuid": "^11.1.0",
+    "zod": "^3.25.67"
   },
   "devDependencies": {
     "@tsconfig/node18": "^18.2.4",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
     "@types/node": "^24.0.3",
     "@typescript-eslint/eslint-plugin": "^8.34.1",
     "concurrently": "^9.1.2",
