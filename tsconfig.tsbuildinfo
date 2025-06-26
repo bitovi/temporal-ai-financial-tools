@@ -1,1 +1,1 @@
-{"root":["./src/activities.ts","./src/mcp.ts","./src/utils.ts","./src/worker.ts","./src/workflows.ts"],"version":"5.8.3"}
+{"root":["./src/activities.ts","./src/mcp.ts","./src/test-client.ts","./src/utils.ts","./src/worker.ts","./src/workflows.ts"],"version":"5.8.3"}

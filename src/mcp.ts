@@ -5,26 +5,26 @@ import { z } from 'zod';
 import dotenv from 'dotenv';
 import { Connection, Client } from '@temporalio/client';
 import { getTemporalClientOptions } from './utils';
-import { fetch10KWorkflow, Fetch10KInput, Fetch10KOutput } from './workflows';
+import { querySECFilingsWorkflow, QuerySECFilingsInput, QuerySECFilingsResult } from './workflows';
 
 dotenv.config();
 
 let temporalClient: Client;
 async function initializeTemporalClient(): Promise<Client> {
-	if (temporalClient == null) {
-		try {
-			const connection = await Connection.connect(getTemporalClientOptions());
-			temporalClient = new Client({
-				connection,
-				namespace: process.env.TEMPORAL_NAMESPACE,
-			});
-			console.error('✅ Temporal client initialized successfully');
-		} catch (error) {
-			console.error('❌ Failed to initialize Temporal client:', error);
-			throw error;
-		}
-	}
-	return temporalClient;
+  if (temporalClient == null) {
+    try {
+      const connection = await Connection.connect(getTemporalClientOptions());
+      temporalClient = new Client({
+        connection,
+        namespace: process.env.TEMPORAL_NAMESPACE,
+      });
+      console.error('✅ Temporal client initialized successfully');
+    } catch (error) {
+      console.error('❌ Failed to initialize Temporal client:', error);
+      throw error;
+    }
+  }
+  return temporalClient;
 }
 
 const authenticate = (
@@ -64,30 +64,39 @@ function getServer(): McpServer {
   });
 
   server.registerTool(
-    'fetch_10k_filings',
+    'query_sec_filings_documents',
     {
-      title: 'Fetch 10-K Filings',
+      title: 'Query SEC Filings Documents',
       description:
-        'Fetch SEC 10-K filings for a company for specified years. Returns the complete filing content.',
+        'Fetch SEC filings documents for a company for specified years. Returns sections of the filings related to the query.',
       inputSchema: {
         companyName: z
           .string()
           .describe(
-            'Name of the company to fetch 10-K filings for (e.g., "Apple Inc", "Microsoft", "Tesla")'
+            'Name of the company to fetch filings for (e.g., "Apple", "Microsoft", "Tesla")'
           ),
         years: z
           .array(z.number().int().min(1993).max(new Date().getFullYear()))
           .describe(
-            'Array of years to fetch 10-K filings for (e.g, [2023, 2022]). Years must be between 1993 and current year.'
+            'Array of years to fetch filings for (e.g, [2023, 2022]). Years must be between 1993 and current year.'
           ),
+        formType: z
+          .string()
+          .describe('Type of SEC filing to fetch (e.g., "10-K", "10-Q"). Defaults to "10-K".')
+          .default('10-K'),
+        query: z
+          .string()
+          .describe('Query to filter or search within the filings. Can be a keyword or phrase.'),
       },
     },
-    async ({ companyName, years }) => {
+    async ({ companyName, years, formType, query }) => {
       const temporalClient = await initializeTemporalClient();
 
-      const input: Fetch10KInput = {
+      const input: QuerySECFilingsInput = {
         company: companyName.trim(),
         years: years,
+        formType: formType,
+        query: query,
       };
 
       const workflowId = `fetch-10k-${companyName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}-${years.join('-')}-${Date.now()}`;
@@ -99,12 +108,12 @@ function getServer(): McpServer {
 
       console.error(`⚡ Starting workflow with ID: ${workflowId}`);
 
-      const handle = await temporalClient.workflow.start(fetch10KWorkflow, {
-        args: [input],
+      const handle = await temporalClient.workflow.start(querySECFilingsWorkflow, {
+        args: [workflowId, input],
         ...workflowOptions,
       });
 
-      const output: Fetch10KOutput = await handle.result();
+      const results: QuerySECFilingsResult[] = await handle.result();
 
       console.error(`🎉 Workflow completed successfully for ${companyName}`);
 
@@ -112,7 +121,7 @@ function getServer(): McpServer {
         content: [
           {
             type: 'text',
-            text: JSON.stringify(output.results, null, 2),
+            text: JSON.stringify(results, null, 2),
           },
         ],
       };

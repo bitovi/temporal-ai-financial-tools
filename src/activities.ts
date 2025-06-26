@@ -1,3 +1,11 @@
+import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
+import { OpenAIEmbeddings } from '@langchain/openai';
+import { QdrantClient } from '@qdrant/js-client-rest';
+import { NormalizedSECCompanyFiling } from './utils';
+import { v4 as uuidv4 } from 'uuid';
+
+const { OPENAI_API_KEY, QDRANT_URL } = process.env;
+
 interface SECSubmission {
   filings: SECCompanyFilings;
 }
@@ -19,23 +27,6 @@ interface SECCompanyFilings {
     primaryDocument: string[];
     primaryDocDescription: string[];
   };
-}
-
-export interface NormalizedSECCompanyFiling {
-  accessionNumber: string;
-  filingDate: string;
-  reportDate: string;
-  acceptanceDateTime: string;
-  act: string;
-  form: string;
-  fileNumber: string;
-  filmNumber: string;
-  items: string;
-  size: number;
-  isXBRL: number;
-  isInlineXBRL: number;
-  primaryDocument: string;
-  primaryDocDescription: string;
 }
 
 interface CompanyTicker {
@@ -76,9 +67,10 @@ export async function getCIKFromCompanyName(companyName: string): Promise<string
   }
 }
 
-export async function get10KFilings(
+export async function fetchSECSubmissions(
   cik: string,
-  year: number
+  year: number,
+  formType: string
 ): Promise<NormalizedSECCompanyFiling[]> {
   try {
     const response = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, {
@@ -96,10 +88,9 @@ export async function get10KFilings(
     const normalizedSECCompanyFilings: NormalizedSECCompanyFiling[] = [];
     const recentFilings = filings.recent;
 
-    // filter recent filings for 10-K forms in the specified year
     for (let i = 0; i < recentFilings.form.length; i++) {
       if (
-        recentFilings.form[i] === '10-K' &&
+        recentFilings.form[i] === (formType ?? '10-K') &&
         new Date(recentFilings.filingDate[i]).getFullYear() === year
       ) {
         normalizedSECCompanyFilings.push({
@@ -123,12 +114,12 @@ export async function get10KFilings(
 
     return normalizedSECCompanyFilings;
   } catch (error) {
-    console.error('Error fetching 10-K filings:', error);
+    console.error(`Error fetching ${formType} filings:`, error);
     return [];
   }
 }
 
-export async function fetch10KDocument(
+export async function fetchSECFilingDocument(
   cik: string,
   accessionNumber: string,
   primaryDocument: string
@@ -146,7 +137,7 @@ export async function fetch10KDocument(
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to fetch 10-K document: ${response.statusText}`);
+      throw new Error(`Failed to fetch SEC filing document: ${response.statusText}`);
     }
 
     const content = await response.text();
@@ -162,7 +153,149 @@ export async function fetch10KDocument(
 
     return textContent;
   } catch (error) {
-    console.error('Error fetching 10-K document:', error);
+    console.error('Error fetching SEC filing document:', error);
     throw error;
+  }
+}
+
+export async function splitText(
+  text: string,
+  chunkSize: number = 1000,
+  chunkOverlap: number = 200
+): Promise<string[]> {
+  const textSplitter = new RecursiveCharacterTextSplitter({
+    chunkSize,
+    chunkOverlap,
+  });
+  const chunks = await textSplitter.createDocuments([text]);
+  return chunks.map((chunk) => chunk.pageContent);
+}
+
+function createMemoizedEmbeddedAI(modelName: string = 'text-embedding-3-small') {
+  let embeddingsInstance: OpenAIEmbeddings | null = null;
+  return () => {
+    if (!embeddingsInstance) {
+      embeddingsInstance = new OpenAIEmbeddings({
+        openAIApiKey: OPENAI_API_KEY,
+        model: modelName,
+      });
+    }
+    return embeddingsInstance;
+  };
+}
+const getEmbeddedInstance = createMemoizedEmbeddedAI();
+
+export async function fetchEmbedding(text: string): Promise<number[]> {
+  const gptModel = getEmbeddedInstance();
+  const response = await gptModel.embedQuery(text);
+  return response;
+}
+
+// Initialize Qdrant client
+const qdrantClient = new QdrantClient({
+  url: QDRANT_URL,
+});
+
+// Initialize Qdrant collection if it doesn't exist
+async function initializeQdrantCollection(collectionName: string): Promise<void> {
+  try {
+    // Check if collection exists
+    const collections = await qdrantClient.getCollections();
+    const collectionExists = collections.collections.some(
+      (collection: any) => collection.name === collectionName
+    );
+
+    if (!collectionExists) {
+      console.log(`Creating Qdrant collection: ${collectionName}`);
+      await qdrantClient.createCollection(collectionName, {
+        vectors: {
+          size: 1536, // OpenAI embedding dimension
+          distance: 'Cosine',
+        },
+      });
+      console.log(`✅ Qdrant collection ${collectionName} created successfully`);
+    } else {
+      console.log(`✅ Qdrant collection ${collectionName} already exists`);
+    }
+  } catch (error) {
+    console.error('Error initializing Qdrant collection:', error);
+    throw new Error(`Failed to initialize Qdrant collection: ${(error as Error).message}`);
+  }
+}
+
+export interface EmbeddingRecord {
+  cik: string;
+  company_name: string;
+  year: number;
+  document_type: string;
+  accession_number: string;
+  primary_document: string;
+  embedding: number[];
+  content: string;
+}
+
+// export async function insertEmbedding
+export async function insertEmbedding(collectionName: string, e: EmbeddingRecord): Promise<void> {
+  try {
+    await initializeQdrantCollection(collectionName);
+
+    const id = uuidv4();
+    await qdrantClient.upsert(collectionName, {
+      wait: true,
+      points: [
+        {
+          id,
+          vector: e.embedding,
+          payload: {
+            cik: e.cik,
+            company_name: e.company_name,
+            year: e.year,
+            document_type: e.document_type,
+            accession_number: e.accession_number,
+            primary_document: e.primary_document,
+            content: e.content,
+          },
+        },
+      ],
+    });
+
+    console.log(`✅ Embedded document inserted: ${id}`);
+  } catch (error) {
+    console.error('Error inserting embedding:', error);
+    throw new Error(`Failed to insert embedding: ${(error as Error).message}`);
+  }
+}
+
+export async function getRelatedEmbeddings(
+  collectionName: string,
+  embedding: number[],
+  limit: number
+): Promise<EmbeddingRecord[]> {
+  try {
+    await initializeQdrantCollection(collectionName);
+
+    // Search for similar documents
+    const searchResult = await qdrantClient.search(collectionName, {
+      vector: embedding,
+      limit: limit,
+      with_payload: true,
+    });
+
+    // Convert Qdrant results to EmbeddingRecord format
+    const results: EmbeddingRecord[] = searchResult.map((point: any) => ({
+      cik: point.payload?.cik as string,
+      company_name: point.payload?.company_name as string,
+      year: point.payload?.year as number,
+      document_type: point.payload?.document_type as string,
+      accession_number: point.payload?.accession_number as string,
+      primary_document: point.payload?.primary_document as string,
+      embedding: embedding, // We don't store embeddings in payload to save space
+      content: point.payload?.content as string,
+    }));
+
+    return results;
+  } catch (error) {
+    console.error('Error getting related documents:', error);
+    throw new Error(`Failed to get related documents: ${(error as Error).message}`);
   }
 }

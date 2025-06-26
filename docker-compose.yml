@@ -1,4 +1,19 @@
 services:
+  qdrant:
+    container_name: qdrant
+    image: qdrant/qdrant:latest
+    ports:
+      - 6333:6333
+      - 6334:6334
+    restart: always
+    environment:
+      - QDRANT__SERVICE__HTTP_PORT=6333
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - docker-network
+
   mcp:
     build:
       context: .
@@ -7,7 +22,6 @@ services:
       - 3000:3000
     command: ["npm", "run", "mcp"]
     environment:
-      - NODE_ENV=production
       - HTTP_PORT=3000
       - SERVER_MODE=http
     env_file:
@@ -21,7 +35,8 @@ services:
       timeout: 10s
       retries: 3
     depends_on:
-      - worker
+      worker:
+        condition: service_healthy
     networks:
       - docker-network
 
@@ -31,7 +46,7 @@ services:
     container_name: worker
     command: ["npm", "run", "worker"]
     environment:
-      - NODE_ENV=production
+      - QDRANT_URL=http://qdrant:6333
     env_file:
       - .env
     restart: unless-stopped
@@ -42,6 +57,9 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+    depends_on:
+      qdrant:
+        condition: service_started
     networks:
       - docker-network
 
@@ -70,4 +88,6 @@ volumes:
   logs:
     driver: local
   n8n_data:
+    driver: local
+  qdrant_data:
     driver: local

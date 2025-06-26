@@ -1,10 +1,16 @@
 import { proxyActivities } from '@temporalio/workflow';
-import { NormalizedSECCompanyFiling } from './activities';
 import * as activities from './activities';
+import { NormalizedSECCompanyFiling } from './utils';
 
-const { getCIKFromCompanyName, get10KFilings, fetch10KDocument } = proxyActivities<
-  typeof activities
->({
+const {
+  getCIKFromCompanyName,
+  fetchSECSubmissions,
+  fetchSECFilingDocument,
+  splitText,
+  fetchEmbedding,
+  insertEmbedding,
+  getRelatedEmbeddings,
+} = proxyActivities<typeof activities>({
   startToCloseTimeout: '1 minute',
   retry: {
     backoffCoefficient: 1,
@@ -12,50 +18,73 @@ const { getCIKFromCompanyName, get10KFilings, fetch10KDocument } = proxyActiviti
   },
 });
 
-export interface Fetch10KInput {
+export interface QuerySECFilingsInput {
   company: string;
   years: number[];
+  formType: string;
+  query: string;
 }
 
-export interface Result {
+export interface QuerySECFilingsResult {
   year: number;
-  filingDate: string;
-  // url: string;
   content: string;
 }
 
-export interface Fetch10KOutput {
-  results: Result[];
-}
-
-export async function fetch10KWorkflow(input: Fetch10KInput): Promise<Fetch10KOutput> {
+export async function querySECFilingsWorkflow(
+  workflowId: string,
+  input: QuerySECFilingsInput
+): Promise<QuerySECFilingsResult[]> {
   const cik = await getCIKFromCompanyName(input.company);
   if (!cik) {
-    return { results: [] };
+    return [];
   }
 
-  const results: Result[] = (
-    await Promise.all(
-      input.years.map(async (year) => {
-        const filings: NormalizedSECCompanyFiling[] = await get10KFilings(cik, year);
+  const results: QuerySECFilingsResult[] = [];
 
-        // If no filings found, return empty result for this year
-        if (filings.length === 0) {
-          return [{ year, filingDate: '', content: '' }];
-        }
+  await Promise.all(
+    input.years.map(async (year) => {
+      const filings: NormalizedSECCompanyFiling[] = await fetchSECSubmissions(
+        cik,
+        year,
+        input.formType
+      );
 
-        // Get the 10K document for each filing in this year
-        return Promise.all(
-          filings.map(async (filing) => {
-            const primaryDocument = filing.primaryDocument;
-            const accessionNumber = filing.accessionNumber;
-            const content = await fetch10KDocument(cik, accessionNumber, primaryDocument);
-            return { year, filingDate: filing.filingDate, content };
-          })
-        );
-      })
-    )
-  ).flat();
+      await Promise.all(
+        filings.map(async (filing) => {
+          const primaryDocument = filing.primaryDocument;
+          const accessionNumber = filing.accessionNumber;
 
-  return { results };
+          const content = await fetchSECFilingDocument(cik, accessionNumber, primaryDocument);
+          const chunks = await splitText(content, 3000, 200);
+
+          await Promise.all(
+            chunks.map(async (chunk) => {
+              const embedding = await fetchEmbedding(chunk);
+              await insertEmbedding(workflowId, {
+                cik,
+                company_name: input.company,
+                year,
+                document_type: filing.form,
+                accession_number: accessionNumber,
+                primary_document: primaryDocument,
+                content: chunk,
+                embedding,
+              });
+            })
+          );
+        })
+      );
+
+      const queryEmbedding = await fetchEmbedding(input.query);
+      const relatedEmbeddings = await getRelatedEmbeddings(workflowId, queryEmbedding, 10);
+      results.push(
+        ...relatedEmbeddings.map((e) => ({
+          year: e.year,
+          content: e.content,
+        }))
+      );
+    })
+  );
+
+  return results.sort((a, b) => b.year - a.year);
 }

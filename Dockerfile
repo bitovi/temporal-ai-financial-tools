@@ -1,18 +1,11 @@
-FROM node:24 AS builder
+FROM node:24
 
-# Install curl for health checks
-RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
+WORKDIR /usr/src/app
 
-WORKDIR /app
-
-COPY package*.json ./
-COPY tsconfig.json ./
-
+COPY package.json package.json
+COPY package-lock.json package-lock.json
 RUN npm ci
-COPY src/ ./src/
 
-RUN npm run build
+COPY . .
 
-EXPOSE 3000
-
-CMD ["npm", "start"]
+CMD ["npm", "run", "start"]

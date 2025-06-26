@@ -33,3 +33,20 @@ export const getTemporalClientOptions = (): TemporalClientOptions => {
 
   return temporalClientOptions;
 };
+
+export interface NormalizedSECCompanyFiling {
+  accessionNumber: string;
+  filingDate: string;
+  reportDate: string;
+  acceptanceDateTime: string;
+  act: string;
+  form: string;
+  fileNumber: string;
+  filmNumber: string;
+  items: string;
+  size: number;
+  isXBRL: number;
+  isInlineXBRL: number;
+  primaryDocument: string;
+  primaryDocDescription: string;
+}

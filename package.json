@@ -15,7 +15,10 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@langchain/openai": "^0.5.15",
+    "@langchain/textsplitters": "^0.1.0",
     "@modelcontextprotocol/sdk": "^1.13.0",
+    "@qdrant/js-client-rest": "^1.14.1",
     "@temporalio/client": "^1.11.8",
     "@temporalio/worker": "^1.11.8",
     "@temporalio/workflow": "^1.11.8",
@@ -23,6 +26,7 @@
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "uuid": "^11.1.0",
+    "web-streams-polyfill": "^4.1.0",
     "zod": "^3.25.67"
   },
   "devDependencies": {
