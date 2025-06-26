@@ -22,7 +22,7 @@ async function main() {
     company,
     years,
     formType,
-    query: 'what is apples services revenue for 2022 and 2023?',
+    query: 'services revenue',
   };
 
   const workflowId = `${company}-${years.join('-')}-${uuidv4()}`;

@@ -76,7 +76,8 @@ export async function querySECFilingsWorkflow(
       );
 
       const queryEmbedding = await fetchEmbedding(input.query);
-      const relatedEmbeddings = await getRelatedEmbeddings(workflowId, queryEmbedding, 10);
+      // limit to 3 related embeddings per year
+      const relatedEmbeddings = await getRelatedEmbeddings(workflowId, queryEmbedding, [year], 3);
       results.push(
         ...relatedEmbeddings.map((e) => ({
           year: e.year,

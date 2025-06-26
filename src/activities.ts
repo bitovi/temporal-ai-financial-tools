@@ -269,16 +269,27 @@ export async function insertEmbedding(collectionName: string, e: EmbeddingRecord
 export async function getRelatedEmbeddings(
   collectionName: string,
   embedding: number[],
+  years: number[],
   limit: number
 ): Promise<EmbeddingRecord[]> {
   try {
     await initializeQdrantCollection(collectionName);
 
-    // Search for similar documents
+    // Search for similar documents with year filter
     const searchResult = await qdrantClient.search(collectionName, {
       vector: embedding,
       limit: limit,
       with_payload: true,
+      filter: {
+        must: [
+          {
+            key: 'year',
+            match: {
+              any: years,
+            },
+          },
+        ],
+      },
     });
 
     // Convert Qdrant results to EmbeddingRecord format
