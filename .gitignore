@@ -32,3 +32,6 @@ dist/
 build/
 *.tgz
 *.tar.gz
+
+# Temporal Dev Server
+temporal.db

@@ -60,6 +60,8 @@ services:
     depends_on:
       qdrant:
         condition: service_started
+      temporal:
+        condition: service_started
     networks:
       - docker-network
 
@@ -80,6 +82,18 @@ services:
     networks:
       - docker-network
 
+  temporal:
+    image: temporalio/temporal:latest
+    container_name: temporal
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/temporal-data/temporal.db"]
+    ports:
+      - 7233:7233
+      - 8233:8233
+    restart: unless-stopped 
+    volumes:
+      - .:/temporal-data
+    networks:
+      - docker-network
 networks:
   docker-network:
     driver: bridge
@@ -90,4 +104,6 @@ volumes:
   n8n_data:
     driver: local
   qdrant_data:
+    driver: local
+  temporal_data:
     driver: local

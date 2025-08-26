@@ -9,7 +9,8 @@
     "mcp-stdio": "ts-node src/combined-server.ts mcp",
     "mcp": "ts-node src/mcp.ts",
     "worker": "ts-node src/worker.ts",
-    "format": "prettier --write \"src/**/*.ts\""
+    "format": "prettier --write \"src/**/*.ts\"",
+    "inspect": "npx @modelcontextprotocol/inspector"
   },
   "keywords": [],
   "author": "",
